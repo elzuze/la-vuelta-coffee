@@ -45,6 +45,8 @@
   --surface-bone: #ffffff;
   /* deep green of the Cerro Santa Lucía and the trees on Huérfanos */
   --color-cerro: #2f4535;
+  /* sage of the hand-drawn hearts in the printed carta */
+  --color-heart: #7f9f5c;
 
   /* text tinted from the corten hue for use on the cream canvas */
   --ink-soft: #6b4a3f;
@@ -454,9 +456,72 @@ footer { background: var(--surface-corten-field); color: var(--color-sandstone);
 @media (max-width: 860px) { .slots--filled { grid-template-columns: repeat(2, 1fr); gap: var(--spacing-12); } }
 
 /* ---------- Carta: price odometer + rows with photo ---------- */
-.menu-item .price { font-size: 15px; color: var(--color-corten); align-self: center; }
+.menu-item .price { font-size: 14px; color: var(--ink-soft); }
 .menu-item .name { display: inline-block; }
 @media (hover: hover) {
   .menu-item[data-img] { cursor: default; }
   .menu-item[data-img] .name { text-decoration: underline dotted rgba(184, 75, 48, 0.45); text-underline-offset: 5px; text-decoration-thickness: 1px; }
+}
+
+/* ---------- Carta: openable items ---------- */
+.menu-item, .slots--filled li { position: relative; }
+.pd-open { position: absolute; inset: 0; width: 100%; background: none; border: 0; padding: 0; cursor: pointer; border-radius: 4px; }
+.pd-open:focus-visible { outline: 2px solid var(--color-corten); outline-offset: 4px; }
+.slots--filled .pd-open:focus-visible { outline-color: var(--color-sandstone); }
+@media (hover: hover) {
+  .menu-item .name { transition: color .3s; }
+  .menu-item:hover .name { color: var(--color-bordeaux); }
+}
+.slot-price { margin-top: 4px; font-family: var(--font-apercu-mono); font-size: 20px; line-height: 1; }
+
+/* green hearts, like the printed carta */
+.pd-heart { width: 22px; height: 22px; fill: none; stroke: var(--color-heart); stroke-width: 2; stroke-linejoin: round; }
+.title-hearts { display: inline-flex; gap: 4px; vertical-align: middle; margin-left: 8px; }
+.title-hearts .pd-heart { width: 18px; height: 18px; }
+
+/* ---------- Product sheet ---------- */
+.sheet-open { overflow: hidden; }
+.product { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 24px; }
+.product[hidden] { display: none; }
+.pd-backdrop { position: absolute; inset: 0; background: rgba(62, 61, 58, 0.55); backdrop-filter: blur(3px); }
+.pd-card {
+  position: relative; width: min(880px, 100%); max-height: calc(100svh - 48px); overflow: visible;
+  display: grid; grid-template-columns: 1.05fr 1fr; gap: var(--spacing-40); align-items: center;
+  padding: var(--spacing-48) var(--spacing-48) var(--spacing-56);
+  background: #fffdf8; border: var(--hairline); border-radius: var(--radius-cards);
+  background-image: radial-gradient(rgba(184, 75, 48, 0.05) 1px, transparent 1px); background-size: 6px 6px;
+}
+.pd-close {
+  position: absolute; top: 14px; right: 14px; z-index: 3; width: 44px; height: 44px; display: grid; place-items: center;
+  border: 1px solid var(--color-corten); border-radius: 999px; background: transparent; color: var(--color-corten); cursor: pointer;
+  transition: background .25s, color .25s;
+}
+.pd-close svg { width: 18px; height: 18px; }
+.pd-close:hover { background: var(--color-corten); color: var(--color-sandstone); }
+.pd-close:focus-visible { outline: 2px solid var(--color-corten); outline-offset: 3px; }
+.pd-stamp { position: relative; aspect-ratio: 250 / 207; rotate: none; transform: rotate(-4deg); filter: drop-shadow(0 1px 0 rgba(62, 61, 58, 0.12)); }
+.pd-paper { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pd-photo { position: absolute; inset: 10.5% 8.6% 10.5% 8.6%; overflow: hidden; }
+.pd-photo img { width: 100%; height: 100%; object-fit: cover; }
+.pd-info { position: relative; z-index: 1; }
+.pd-group { color: var(--ink-soft); }
+.pd-name { margin: var(--spacing-12) 0 0; font-size: clamp(30px, 3.6vw, 44px); font-weight: 400; line-height: 1.08; text-wrap: balance; }
+.pd-desc { margin: var(--spacing-16, 16px) 0 0; font-family: var(--font-longform); font-size: 18px; line-height: 1.55; color: var(--color-espresso); max-width: 34ch; }
+.pd-price-row { margin-top: var(--spacing-24); padding-top: var(--spacing-20); border-top: var(--hairline); display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.pd-price-row .data { color: var(--ink-soft); }
+.pd-price { font-family: var(--font-apercu-mono); font-size: clamp(34px, 4vw, 48px); line-height: 1; color: var(--color-corten); }
+.pd-credit { margin: var(--spacing-20) 0 0; font-size: 10px; color: var(--color-ash); text-transform: none; }
+.pd-character { position: absolute; left: -34px; bottom: -42px; width: 92px; z-index: 2; pointer-events: none; }
+.pd-hearts .pd-heart { position: absolute; }
+.pd-hearts .pd-heart:nth-child(1) { top: -12px; left: 30%; }
+.pd-hearts .pd-heart:nth-child(2) { top: 22%; right: -12px; width: 28px; height: 28px; }
+.pd-hearts .pd-heart:nth-child(3) { bottom: 18px; right: 24%; width: 16px; height: 16px; }
+.pd-hearts .pd-heart:nth-child(4) { bottom: -12px; right: 10%; }
+.pd-hearts .pd-heart:nth-child(5) { top: 46%; left: 49%; width: 14px; height: 14px; }
+@media (max-width: 760px) {
+  .pd-card { grid-template-columns: 1fr; gap: var(--spacing-24); padding: var(--spacing-40) var(--spacing-24) var(--spacing-48); overflow-y: auto; }
+  .pd-stamp { width: min(78%, 320px); margin: 0 auto; }
+  .pd-character { left: auto; right: -6px; bottom: -22px; width: 60px; }
+  .pd-hearts .pd-heart:nth-child(4) { right: auto; left: 12%; }
+  .pd-hearts .pd-heart:nth-child(5) { display: none; }
 }

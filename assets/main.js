@@ -4,8 +4,9 @@
 
   /* ---------- Odometer markup (built always; animated with GSAP) ---------- */
   const DIGITS = 30;
-  document.querySelectorAll('.odo').forEach((el) => {
+  const buildOdo = (el) => {
     const value = el.dataset.value;
+    if (!value) return;
     el.setAttribute('aria-label', el.dataset.label || value);
     el.setAttribute('role', 'img');
     el.textContent = '';
@@ -26,9 +27,118 @@
         el.appendChild(c);
       }
     });
-  });
+  };
+  document.querySelectorAll('.odo').forEach(buildOdo);
   const odoEnd = (s) => -(Number(s.dataset.target) / DIGITS) * 100;
   const settleOdos = () => document.querySelectorAll('.odo-s').forEach((s) => { s.style.transform = `translateY(${odoEnd(s)}%)`; });
+
+
+  /* ---------- Carta: product sheet (stamp card) ---------- */
+  const sheet = document.getElementById('product');
+  if (sheet) {
+    const q = (sel) => sheet.querySelector(sel);
+    const card = q('.pd-card'), stamp = q('.pd-stamp'), photo = q('#pd-img');
+    const priceEl = q('#pd-price');
+    const anim = () => window.gsap && matchMedia('(prefers-reduced-motion: no-preference)').matches;
+    let opener = null, tl = null;
+
+    const descFor = (name) => {
+      const row = [...document.querySelectorAll('.menu-item')].find((li) => li.querySelector('.name').firstChild.textContent.trim().startsWith(name));
+      return row ? row.querySelector('p').textContent : '';
+    };
+    const read = (item) => {
+      if (item.classList.contains('slot')) {
+        const name = item.querySelector('.slot-name').textContent;
+        return { name, group: 'Bebidas de temporada', desc: descFor(name) || item.querySelector('.slot-meta').textContent, price: item.querySelector('.slot-price').dataset.value };
+      }
+      const nameEl = item.querySelector('.name');
+      return {
+        name: nameEl.firstChild.textContent.trim(),
+        mark: nameEl.querySelector('.mark')?.textContent || '',
+        group: item.closest('.menu-group').querySelector('h2').firstChild.textContent.trim(),
+        desc: item.querySelector('p').textContent,
+        price: item.querySelector('.price').textContent.trim(),
+      };
+    };
+
+    const open = (item) => {
+      const d = read(item);
+      opener = item.querySelector('.pd-open');
+      q('#pd-name').textContent = d.name;
+      q('#pd-group').textContent = d.mark ? `${d.group} · ${d.mark}` : d.group;
+      q('#pd-desc').textContent = d.desc;
+      q('#pd-credit').textContent = item.dataset.credit || 'Foto referencial';
+      photo.src = (item.dataset.img || 'assets/img/interior.webp').replace(/w=\d+&h=\d+/, 'w=900&h=760');
+      photo.alt = `${d.name} (foto referencial)`;
+      photo.style.objectPosition = item.dataset.pos || '';
+      priceEl.dataset.value = d.price.replace(/\s/g, '');
+      priceEl.dataset.label = d.price.replace('$', '').replace('+', 'más ') + ' pesos';
+      buildOdo(priceEl);
+      sheet.hidden = false;
+      document.documentElement.classList.add('sheet-open');
+      if (window.gsap) gsap.to('.float', { autoAlpha: 0, duration: 0.2, overwrite: 'auto' });
+
+      const digits = sheet.querySelectorAll('.odo-s');
+      const end = (el) => -(Number(el.dataset.target) / DIGITS) * 100;
+      const focusClose = () => q('.pd-close').focus({ preventScroll: true });
+      if (!anim()) { digits.forEach((el) => { el.style.transform = `translateY(${end(el)}%)`; }); focusClose(); return; }
+
+      // Slow entrance: the card settles, the stamp drops onto it, the photo develops, the price rolls.
+      const from = item.getBoundingClientRect();
+      const to = card.getBoundingClientRect();
+      tl && tl.kill();
+      tl = gsap.timeline({ defaults: { ease: 'expo.out' } })
+        .fromTo('.pd-backdrop', { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.9, ease: 'power2.out' }, 0)
+        .fromTo(card, {
+          x: from.left + from.width / 2 - (to.left + to.width / 2),
+          y: from.top + from.height / 2 - (to.top + to.height / 2),
+          scale: 0.35, rotation: -6, autoAlpha: 0,
+        }, { x: 0, y: 0, scale: 1, rotation: 0, autoAlpha: 1, duration: 1.6 }, 0)
+        .fromTo(stamp, { y: -90, rotation: -24, scale: 1.25, autoAlpha: 0 }, { y: 0, rotation: -4, scale: 1, autoAlpha: 1, duration: 1.8, ease: 'elastic.out(1, 0.75)' }, 0.45)
+        .fromTo(photo, { clipPath: 'inset(100% 0% 0% 0%)', scale: 1.3 }, { clipPath: 'inset(0% 0% 0% 0%)', scale: 1, duration: 1.6, ease: 'power3.inOut' }, 0.8)
+        .fromTo(sheet.querySelectorAll('.pd-group, .pd-name, .pd-desc, .pd-price-row, .pd-credit'), { y: 26, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 1.2, stagger: 0.12 }, 0.9)
+        .fromTo(digits, { yPercent: 0 }, { yPercent: (i, el) => end(el), duration: 2.6, stagger: 0.14, ease: 'expo.out' }, 1.2)
+        .fromTo('.pd-character', { yPercent: 70, rotation: 12, autoAlpha: 0 }, { yPercent: 0, rotation: -6, autoAlpha: 1, duration: 1.6, ease: 'back.out(1.4)' }, 1.3)
+        .fromTo('.pd-hearts .pd-heart', { scale: 0, rotation: -30, autoAlpha: 0 }, { scale: 1, rotation: 0, autoAlpha: 1, duration: 1, stagger: 0.15, ease: 'back.out(2.2)' }, 1.5)
+        .add(focusClose, 0.15)
+        .add(() => {
+          gsap.to('.pd-hearts .pd-heart', { y: -8, rotation: 8, duration: 2, yoyo: true, repeat: -1, ease: 'sine.inOut', stagger: { each: 0.3, from: 'random' } });
+          gsap.to('.pd-character', { y: -8, rotation: -2, duration: 2.4, yoyo: true, repeat: -1, ease: 'sine.inOut' });
+        });
+    };
+
+    const close = () => {
+      if (sheet.hidden) return;
+      const done = () => {
+        sheet.hidden = true;
+        document.documentElement.classList.remove('sheet-open');
+        if (window.gsap) { gsap.killTweensOf('.pd-hearts .pd-heart, .pd-character'); gsap.set(card, { clearProps: 'all' }); }
+        opener && opener.focus({ preventScroll: true });
+      };
+      if (!anim()) { done(); return; }
+      tl && tl.kill();
+      gsap.timeline({ onComplete: done })
+        .to(card, { y: 60, rotation: 3, scale: 0.92, autoAlpha: 0, duration: 0.6, ease: 'power2.in' }, 0)
+        .to('.pd-backdrop', { autoAlpha: 0, duration: 0.6, ease: 'power2.in' }, 0.1);
+    };
+
+    document.querySelectorAll('.menu-item, .slot').forEach((item) => {
+      const name = item.classList.contains('slot') ? item.querySelector('.slot-name').textContent : item.querySelector('.name').firstChild.textContent.trim();
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'pd-open';
+      btn.setAttribute('aria-haspopup', 'dialog');
+      btn.setAttribute('aria-label', `Ver ${name}`);
+      btn.addEventListener('click', () => open(item));
+      item.appendChild(btn);
+    });
+    sheet.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) close(); });
+    document.addEventListener('keydown', (e) => {
+      if (sheet.hidden) return;
+      if (e.key === 'Escape') { e.preventDefault(); close(); }
+      if (e.key === 'Tab') { e.preventDefault(); q('.pd-close').focus(); } // the close button is the only control
+    });
+  }
 
   if (!window.gsap || !window.ScrollTrigger) { settleOdos(); return; }
 
@@ -154,7 +264,7 @@
       $$(':scope > div', el).forEach((row) => inOut(row, row, { x: -24, autoAlpha: 0 }, { x: 24, autoAlpha: 0 }, { start: 'top 98%', end: 'bottom 2%' }));
     });
     $$('.odo').forEach((o) => {
-      if (o.closest('[data-anim="info"]')) return;
+      if (o.closest('[data-anim="info"]') || o.closest('.product')) return;
       // Carta prices roll every time their row comes back into view; other counters roll once.
       if (o.classList.contains('price')) {
         ScrollTrigger.create({ trigger: o, start: 'top 92%', end: 'bottom 8%', onEnter: () => runOdo(o), onEnterBack: () => runOdo(o) });
