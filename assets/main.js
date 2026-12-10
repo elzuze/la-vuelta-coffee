@@ -33,78 +33,121 @@
   const settleOdos = () => document.querySelectorAll('.odo-s').forEach((s) => { s.style.transform = `translateY(${odoEnd(s)}%)`; });
 
 
-  /* ---------- Carta: product sheet (stamp card) ---------- */
+  /* ---------- Carta: product sheet (stamp card) with previous / next ---------- */
   const sheet = document.getElementById('product');
   if (sheet) {
     const q = (sel) => sheet.querySelector(sel);
-    const card = q('.pd-card'), stamp = q('.pd-stamp'), photo = q('#pd-img');
-    const priceEl = q('#pd-price');
+    const card = q('.pd-card'), stamp = q('.pd-stamp'), photo = q('#pd-img'), priceEl = q('#pd-price');
+    const info = '.pd-group, .pd-name, .pd-brush, .pd-desc, .pd-price-row, .pd-credit';
     const anim = () => window.gsap && matchMedia('(prefers-reduced-motion: no-preference)').matches;
-    let opener = null, tl = null;
+    const pad = (n) => String(n).padStart(2, '0');
+    const end = (el) => -(Number(el.dataset.target) / DIGITS) * 100;
+    let opener = null, tl = null, list = [], index = 0;
 
+    const nameOf = (item) => (item.classList.contains('slot') ? item.querySelector('.slot-name').textContent : item.querySelector('.name').firstChild.textContent.trim());
     const descFor = (name) => {
-      const row = [...document.querySelectorAll('.menu-item')].find((li) => li.querySelector('.name').firstChild.textContent.trim().startsWith(name));
+      const row = [...document.querySelectorAll('.menu-item')].find((li) => nameOf(li).startsWith(name));
       return row ? row.querySelector('p').textContent : '';
     };
     const read = (item) => {
       if (item.classList.contains('slot')) {
-        const name = item.querySelector('.slot-name').textContent;
+        const name = nameOf(item);
         return { name, group: 'Bebidas de temporada', desc: descFor(name) || item.querySelector('.slot-meta').textContent, price: item.querySelector('.slot-price').dataset.value };
       }
       const nameEl = item.querySelector('.name');
       return {
-        name: nameEl.firstChild.textContent.trim(),
+        name: nameOf(item),
         mark: nameEl.querySelector('.mark')?.textContent || '',
+        leaf: !!nameEl.querySelector('.leaf'),
         group: item.closest('.menu-group').querySelector('h2').firstChild.textContent.trim(),
         desc: item.querySelector('p').textContent,
         price: item.querySelector('.price').textContent.trim(),
       };
     };
 
-    const open = (item) => {
+    // Fill the sheet with one product; the price odometer is rebuilt every time.
+    const render = (i) => {
+      index = (i + list.length) % list.length;
+      const item = list[index];
       const d = read(item);
-      opener = item.querySelector('.pd-open');
       q('#pd-name').textContent = d.name;
       q('#pd-group').textContent = d.mark ? `${d.group} · ${d.mark}` : d.group;
+      card.classList.toggle('has-leaf', !!d.leaf);
       q('#pd-desc').textContent = d.desc;
       q('#pd-credit').textContent = item.dataset.credit || 'Foto referencial';
-      photo.src = (item.dataset.img || 'assets/img/interior.webp').replace(/w=\d+&h=\d+/, 'w=900&h=760');
+      photo.src = item.dataset.img || 'assets/img/interior.webp';
       photo.alt = `${d.name} (foto referencial)`;
       photo.style.objectPosition = item.dataset.pos || '';
       priceEl.dataset.value = d.price.replace(/\s/g, '');
       priceEl.dataset.label = d.price.replace('$', '').replace('+', 'más ') + ' pesos';
       buildOdo(priceEl);
+      q('#pd-count').textContent = `${pad(index + 1)} / ${pad(list.length)}`;
+      q('.pd-prev').setAttribute('aria-label', `Anterior: ${nameOf(list[(index - 1 + list.length) % list.length])}`);
+      q('.pd-next').setAttribute('aria-label', `Siguiente: ${nameOf(list[(index + 1) % list.length])}`);
+      // warm the neighbours so the next step shows its photo at once
+      [index + 1, index - 1].forEach((n) => { const im = new Image(); im.src = list[(n + list.length) % list.length].dataset.img || ''; });
+    };
+    const settle = () => sheet.querySelectorAll('.odo-s').forEach((el) => { el.style.transform = `translateY(${end(el)}%)`; });
+    const roll = (t, at) => t.fromTo(sheet.querySelectorAll('.odo-s'), { yPercent: 0 }, { yPercent: (i, el) => end(el), duration: 2.4, stagger: 0.14, ease: 'expo.out' }, at);
+    const pop = (t, at) => t.fromTo('.pd-hearts .pd-heart, .pd-sparks .spark', { scale: 0, rotation: -30, autoAlpha: 0 }, { scale: 1, rotation: 0, autoAlpha: 1, duration: 0.9, stagger: 0.08, ease: 'back.out(2.2)' }, at);
+    const idle = () => {
+      gsap.to('.pd-hearts .pd-heart, .pd-sparks .spark', { y: -8, rotation: 8, duration: 2, yoyo: true, repeat: -1, ease: 'sine.inOut', stagger: { each: 0.3, from: 'random' } });
+      gsap.to('.pd-character', { y: -8, rotation: -2, duration: 2.4, yoyo: true, repeat: -1, ease: 'sine.inOut' });
+    };
+    const focusClose = () => q('.pd-close').focus({ preventScroll: true });
+
+    const open = (item) => {
+      list = [...document.querySelectorAll(item.classList.contains('slot') ? '.slot' : '.menu-item')];
+      opener = item.querySelector('.pd-open');
+      render(list.indexOf(item));
       sheet.hidden = false;
       document.documentElement.classList.add('sheet-open');
-      if (window.gsap) gsap.to('.float', { autoAlpha: 0, duration: 0.2, overwrite: 'auto' });
+      if (!anim()) { settle(); focusClose(); return; }
 
-      const digits = sheet.querySelectorAll('.odo-s');
-      const end = (el) => -(Number(el.dataset.target) / DIGITS) * 100;
-      const focusClose = () => q('.pd-close').focus({ preventScroll: true });
-      if (!anim()) { digits.forEach((el) => { el.style.transform = `translateY(${end(el)}%)`; }); focusClose(); return; }
-
-      // Slow entrance: the card settles, the stamp drops onto it, the photo develops, the price rolls.
-      const from = item.getBoundingClientRect();
-      const to = card.getBoundingClientRect();
+      // Slow entrance: the card leaves the row, the stamp drops onto it, the photo develops, the price rolls.
+      const from = item.getBoundingClientRect(), to = card.getBoundingClientRect();
       tl && tl.kill();
       tl = gsap.timeline({ defaults: { ease: 'expo.out' } })
         .fromTo('.pd-backdrop', { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.9, ease: 'power2.out' }, 0)
         .fromTo(card, {
-          x: from.left + from.width / 2 - (to.left + to.width / 2),
-          y: from.top + from.height / 2 - (to.top + to.height / 2),
+          x: from.left + from.width / 2 - (to.left + to.width / 2), y: from.top + from.height / 2 - (to.top + to.height / 2),
           scale: 0.35, rotation: -6, autoAlpha: 0,
         }, { x: 0, y: 0, scale: 1, rotation: 0, autoAlpha: 1, duration: 1.6 }, 0)
+        .add(focusClose, 0.15)
         .fromTo(stamp, { y: -90, rotation: -24, scale: 1.25, autoAlpha: 0 }, { y: 0, rotation: -4, scale: 1, autoAlpha: 1, duration: 1.8, ease: 'elastic.out(1, 0.75)' }, 0.45)
         .fromTo(photo, { clipPath: 'inset(100% 0% 0% 0%)', scale: 1.3 }, { clipPath: 'inset(0% 0% 0% 0%)', scale: 1, duration: 1.6, ease: 'power3.inOut' }, 0.8)
-        .fromTo(sheet.querySelectorAll('.pd-group, .pd-name, .pd-desc, .pd-price-row, .pd-credit'), { y: 26, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 1.2, stagger: 0.12 }, 0.9)
-        .fromTo(digits, { yPercent: 0 }, { yPercent: (i, el) => end(el), duration: 2.6, stagger: 0.14, ease: 'expo.out' }, 1.2)
-        .fromTo('.pd-character', { yPercent: 70, rotation: 12, autoAlpha: 0 }, { yPercent: 0, rotation: -6, autoAlpha: 1, duration: 1.6, ease: 'back.out(1.4)' }, 1.3)
-        .fromTo('.pd-hearts .pd-heart', { scale: 0, rotation: -30, autoAlpha: 0 }, { scale: 1, rotation: 0, autoAlpha: 1, duration: 1, stagger: 0.15, ease: 'back.out(2.2)' }, 1.5)
-        .add(focusClose, 0.15)
-        .add(() => {
-          gsap.to('.pd-hearts .pd-heart', { y: -8, rotation: 8, duration: 2, yoyo: true, repeat: -1, ease: 'sine.inOut', stagger: { each: 0.3, from: 'random' } });
-          gsap.to('.pd-character', { y: -8, rotation: -2, duration: 2.4, yoyo: true, repeat: -1, ease: 'sine.inOut' });
-        });
+        .fromTo(sheet.querySelectorAll(info), { y: 26, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 1.2, stagger: 0.1 }, 0.9)
+        .fromTo('.pd-brush path', { strokeDashoffset: 260 }, { strokeDashoffset: 0, duration: 1.2, ease: 'power2.inOut' }, 1.1)
+        .fromTo('.pd-nav', { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.8 }, 1.4)
+        .fromTo('.pd-character', { yPercent: 70, rotation: 12, autoAlpha: 0 }, { yPercent: 0, rotation: -6, autoAlpha: 1, duration: 1.6, ease: 'back.out(1.4)' }, 1.3);
+      roll(tl, 1.2);
+      pop(tl, 1.5);
+      tl.add(idle);
+    };
+
+    // Step to the previous (-1) or next (1) product without closing the sheet.
+    const go = (dir) => {
+      if (sheet.hidden || list.length < 2) return;
+      if (!anim()) { render(index + dir); settle(); return; }
+      // finish any step in flight first (finishing an exit starts its entrance, so finish that too)
+      if (tl) { const t = tl; t.progress(1).kill(); if (tl !== t) tl.progress(1).kill(); }
+      gsap.killTweensOf('.pd-hearts .pd-heart, .pd-sparks .spark');
+      const enter = () => {
+        render(index + dir);
+        // built after render so it targets the new odometer strips
+        tl = gsap.timeline({ defaults: { ease: 'expo.out' } })
+          .fromTo(stamp, { x: dir * 140, rotation: -4 + dir * 16, autoAlpha: 0 }, { x: 0, rotation: -4, autoAlpha: 1, duration: 1.3, ease: 'elastic.out(1, 0.8)' })
+          .fromTo(photo, { clipPath: 'inset(100% 0% 0% 0%)', scale: 1.25 }, { clipPath: 'inset(0% 0% 0% 0%)', scale: 1, duration: 1.1, ease: 'power3.inOut' }, '<0.1')
+          .fromTo(sheet.querySelectorAll(info), { x: dir * 40, autoAlpha: 0 }, { x: 0, autoAlpha: 1, duration: 0.9, stagger: 0.06 }, '<0.15')
+          .fromTo('.pd-brush path', { strokeDashoffset: 260 }, { strokeDashoffset: 0, duration: 1, ease: 'power2.inOut' }, '<0.2');
+        roll(tl, '<0.1');
+        pop(tl, '<0.2');
+        tl.add(idle);
+      };
+      tl = gsap.timeline({ onComplete: enter })
+        .to(stamp, { x: -dir * 120, rotation: -4 - dir * 14, autoAlpha: 0, duration: 0.45, ease: 'power2.in' }, 0)
+        .to(sheet.querySelectorAll(info), { x: -dir * 40, autoAlpha: 0, duration: 0.35, stagger: 0.03, ease: 'power2.in' }, 0)
+        .to('.pd-hearts .pd-heart, .pd-sparks .spark', { scale: 0, duration: 0.3, ease: 'power2.in' }, 0);
     };
 
     const close = () => {
@@ -112,8 +155,9 @@
       const done = () => {
         sheet.hidden = true;
         document.documentElement.classList.remove('sheet-open');
-        if (window.gsap) { gsap.killTweensOf('.pd-hearts .pd-heart, .pd-character'); gsap.set(card, { clearProps: 'all' }); }
-        opener && opener.focus({ preventScroll: true });
+        if (window.gsap) { gsap.killTweensOf('.pd-hearts .pd-heart, .pd-sparks .spark, .pd-character'); gsap.set(card, { clearProps: 'all' }); }
+        // focus returns to the product the visitor ended on
+        (list[index]?.querySelector('.pd-open') || opener)?.focus({ preventScroll: true });
       };
       if (!anim()) { done(); return; }
       tl && tl.kill();
@@ -123,20 +167,39 @@
     };
 
     document.querySelectorAll('.menu-item, .slot').forEach((item) => {
-      const name = item.classList.contains('slot') ? item.querySelector('.slot-name').textContent : item.querySelector('.name').firstChild.textContent.trim();
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'pd-open';
       btn.setAttribute('aria-haspopup', 'dialog');
-      btn.setAttribute('aria-label', `Ver ${name}`);
+      btn.setAttribute('aria-label', `Ver ${nameOf(item)}`);
       btn.addEventListener('click', () => open(item));
       item.appendChild(btn);
     });
+    q('.pd-prev').addEventListener('click', () => go(-1));
+    q('.pd-next').addEventListener('click', () => go(1));
     sheet.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) close(); });
+
+    // Swipe left / right on touch screens
+    let sx = null, sy = 0;
+    card.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') { sx = e.clientX; sy = e.clientY; } });
+    card.addEventListener('pointerup', (e) => {
+      if (sx === null) return;
+      const dx = e.clientX - sx, dy = e.clientY - sy;
+      sx = null;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4) go(dx < 0 ? 1 : -1);
+    });
+
     document.addEventListener('keydown', (e) => {
       if (sheet.hidden) return;
       if (e.key === 'Escape') { e.preventDefault(); close(); }
-      if (e.key === 'Tab') { e.preventDefault(); q('.pd-close').focus(); } // the close button is the only control
+      else if (e.key === 'ArrowRight') { e.preventDefault(); go(1); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); }
+      else if (e.key === 'Tab') {
+        const f = [q('.pd-close'), q('.pd-prev'), q('.pd-next')];
+        const at = f.indexOf(document.activeElement);
+        e.preventDefault();
+        f[(at + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
+      }
     });
   }
 
@@ -394,7 +457,7 @@
 
     // Hover image reveal: the index list and the carta rows that have a photo
     const float = $('.float');
-    const lists = $$('.elements, .menu');
+    const lists = $$('.elements');
     if (float && lists.length) {
       const card = $('.float-card', float);
       gsap.set(float, { xPercent: -50, yPercent: -50, scale: 0.85, autoAlpha: 0 });
