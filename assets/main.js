@@ -153,7 +153,15 @@
       ScrollTrigger.create({ trigger: el, start: 'top 82%', once: true, onEnter: () => runOdo(el) });
       $$(':scope > div', el).forEach((row) => inOut(row, row, { x: -24, autoAlpha: 0 }, { x: 24, autoAlpha: 0 }, { start: 'top 98%', end: 'bottom 2%' }));
     });
-    $$('.odo').forEach((o) => { if (!o.closest('[data-anim="info"]')) ScrollTrigger.create({ trigger: o, start: 'top 90%', once: true, onEnter: () => runOdo(o) }); });
+    $$('.odo').forEach((o) => {
+      if (o.closest('[data-anim="info"]')) return;
+      // Carta prices roll every time their row comes back into view; other counters roll once.
+      if (o.classList.contains('price')) {
+        ScrollTrigger.create({ trigger: o, start: 'top 92%', end: 'bottom 8%', onEnter: () => runOdo(o), onEnterBack: () => runOdo(o) });
+      } else {
+        ScrollTrigger.create({ trigger: o, start: 'top 90%', once: true, onEnter: () => runOdo(o) });
+      }
+    });
 
     /* ---------- Photos: clip reveal + parallax ---------- */
     $$('[data-anim="photo"]').forEach((ph) => {
@@ -274,45 +282,58 @@
       btn.addEventListener('pointerup', () => gsap.to(btn, { scale: 1, duration: 0.5, ease: 'elastic.out(1, 0.5)' }));
     });
 
-    // Hover image reveal
-    const list = $('.elements');
+    // Hover image reveal: the index list and the carta rows that have a photo
     const float = $('.float');
-    if (list && float) {
+    const lists = $$('.elements, .menu');
+    if (float && lists.length) {
       const card = $('.float-card', float);
-      gsap.set(float, { xPercent: -50, yPercent: -50, scale: 0.85 });
+      gsap.set(float, { xPercent: -50, yPercent: -50, scale: 0.85, autoAlpha: 0 });
       const xTo = gsap.quickTo(float, 'x', { duration: 0.7, ease: 'power3' });
       const yTo = gsap.quickTo(float, 'y', { duration: 0.7, ease: 'power3' });
       const rTo = gsap.quickTo(float, 'rotation', { duration: 0.9, ease: 'power3' });
-      let lastX = 0, shown = false;
+      let lastX = 0, shown = false, activeRow = null;
 
-      list.addEventListener('pointermove', (e) => {
-        if (!shown) { gsap.set(float, { x: e.clientX, y: e.clientY }); }
-        xTo(e.clientX); yTo(e.clientY);
-        rTo(gsap.utils.clamp(-10, 10, (e.clientX - lastX) * 0.6));
-        lastX = e.clientX;
-      });
-      $$('.el-row', list).forEach((row) => {
-        const name = $('.el-name', row);
-        row.addEventListener('pointerenter', (e) => {
-          if (!shown) gsap.set(float, { x: e.clientX, y: e.clientY });
-          shown = true;
-          const img = new Image();
-          img.src = row.dataset.img;
-          img.alt = '';
-          if (row.dataset.pos) img.style.objectPosition = row.dataset.pos;
-          card.appendChild(img);
-          gsap.fromTo(img, { clipPath: 'inset(100% 0% 0% 0%)', scale: 1.25 }, {
-            clipPath: 'inset(0% 0% 0% 0%)', scale: 1, duration: 0.8, ease: EASE,
-            onComplete: () => { while (card.children.length > 1) card.firstElementChild.remove(); },
-          });
-          gsap.to(float, { autoAlpha: 1, scale: 1, duration: 0.5, ease: EASE });
-          gsap.to(name, { scale: 1.04, duration: 0.8, ease: EASE });
+      const hide = () => {
+        shown = false; activeRow = null;
+        gsap.to(float, { autoAlpha: 0, scale: 0.85, duration: 0.4, ease: 'power2.out', overwrite: 'auto' });
+      };
+      const showRow = (row, e) => {
+        if (activeRow === row) return;
+        activeRow = row;
+        if (!shown) { gsap.set(float, { x: e.clientX, y: e.clientY }); xTo(e.clientX, e.clientX); yTo(e.clientY, e.clientY); }
+        shown = true;
+        const img = new Image();
+        img.src = row.dataset.img;
+        img.alt = '';
+        if (row.dataset.pos) img.style.objectPosition = row.dataset.pos;
+        card.appendChild(img);
+        gsap.fromTo(img, { clipPath: 'inset(100% 0% 0% 0%)', scale: 1.25 }, {
+          clipPath: 'inset(0% 0% 0% 0%)', scale: 1, duration: 0.8, ease: EASE,
+          onComplete: () => { while (card.children.length > 1 && card.lastElementChild === img) card.firstElementChild.remove(); },
         });
-        row.addEventListener('pointerleave', () => gsap.to(name, { scale: 1, duration: 0.8, ease: EASE }));
-      });
-      list.addEventListener('pointerleave', () => {
-        shown = false;
-        gsap.to(float, { autoAlpha: 0, scale: 0.85, duration: 0.4, ease: 'power2.out' });
+        gsap.to(float, { autoAlpha: 1, scale: 1, duration: 0.5, ease: EASE, overwrite: 'auto' });
+      };
+
+      lists.forEach((list) => {
+        list.addEventListener('pointermove', (e) => {
+          xTo(e.clientX); yTo(e.clientY);
+          rTo(gsap.utils.clamp(-10, 10, (e.clientX - lastX) * 0.6));
+          lastX = e.clientX;
+        });
+        $$('[data-img]', list).forEach((row) => {
+          const name = $('.el-name, .name', row);
+          row.addEventListener('pointerenter', (e) => {
+            showRow(row, e);
+            gsap.to(name, { scale: 1.04, transformOrigin: list.classList.contains('menu') ? 'left center' : 'center', duration: 0.8, ease: EASE });
+          });
+          row.addEventListener('pointerleave', (e) => {
+            gsap.to(name, { scale: 1, duration: 0.8, ease: EASE });
+            // Leaving into a row without a photo (or out of the list) hides the card.
+            const next = e.relatedTarget && e.relatedTarget.closest ? e.relatedTarget.closest('[data-img]') : null;
+            if (!next) hide();
+          });
+        });
+        list.addEventListener('pointerleave', hide);
       });
     }
   });

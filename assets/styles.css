@@ -452,3 +452,11 @@ footer { background: var(--surface-corten-field); color: var(--color-sandstone);
 .slot-meta { opacity: .8; }
 .carta-specials .sp-ref { margin-top: var(--spacing-24); text-align: center; opacity: .7; }
 @media (max-width: 860px) { .slots--filled { grid-template-columns: repeat(2, 1fr); gap: var(--spacing-12); } }
+
+/* ---------- Carta: price odometer + rows with photo ---------- */
+.menu-item .price { font-size: 15px; color: var(--color-corten); align-self: center; }
+.menu-item .name { display: inline-block; }
+@media (hover: hover) {
+  .menu-item[data-img] { cursor: default; }
+  .menu-item[data-img] .name { text-decoration: underline dotted rgba(184, 75, 48, 0.45); text-underline-offset: 5px; text-decoration-thickness: 1px; }
+}
