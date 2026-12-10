@@ -101,7 +101,7 @@
           onUpdate: (self) => show(Math.round(self.progress * steps)),
         },
       });
-      tl.to('.table-rot', { rotation: -72 * steps }, 0)
+      tl.to('.table-rot', { rotation: -(360 / items.length) * steps }, 0)
         .to('.sp-progress i', { scaleX: 1 }, 0);
       gsap.from('.table-wrap', { scale: 0.8, rotation: 40, autoAlpha: 0, duration: 1.6, ease: EASE, scrollTrigger: { trigger: sp, start: 'top 70%' } });
     }
@@ -245,7 +245,8 @@
 
     /* ---------- Carta: slots ---------- */
     $$('.slots li').forEach((li, i) => {
-      gsap.to(li, { rotation: 360, duration: 30 + i * 4, repeat: -1, ease: 'none' });
+      const target = li.querySelector('img') || li;
+      gsap.to(target, { rotation: 360, duration: 30 + i * 4, repeat: -1, ease: 'none' });
     });
 
     /* ---------- Hover-only interactions ---------- */

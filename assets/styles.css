@@ -441,3 +441,14 @@ footer { background: var(--surface-corten-field); color: var(--color-sandstone);
   .rincon-grid { grid-template-columns: 1fr; gap: var(--spacing-48); }
   .spots li { grid-template-columns: 1fr; gap: var(--spacing-8); }
 }
+
+/* ---------- Carta nueva: notas, marcas y especialidades con foto ---------- */
+.group-note { margin: calc(-1 * var(--spacing-8)) 0 var(--spacing-20); font-family: var(--font-longform); font-style: italic; font-size: 16px; color: var(--ink-soft); }
+.menu-item .mark { margin-left: 6px; padding: 2px 8px; border: 1px solid var(--color-corten); border-radius: 999px; color: var(--color-corten); font-size: 10px; vertical-align: middle; white-space: nowrap; }
+.slots--filled { grid-template-columns: repeat(4, 1fr); }
+.slots--filled li { overflow: hidden; aspect-ratio: auto; border-radius: var(--radius-cards); padding: var(--spacing-12) var(--spacing-12) var(--spacing-20); display: flex; flex-direction: column; align-items: center; gap: var(--spacing-8); text-align: center; }
+.slots--filled img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 50%; margin-bottom: var(--spacing-8); }
+.slot-name { font-size: 22px; line-height: 1.15; }
+.slot-meta { opacity: .8; }
+.carta-specials .sp-ref { margin-top: var(--spacing-24); text-align: center; opacity: .7; }
+@media (max-width: 860px) { .slots--filled { grid-template-columns: repeat(2, 1fr); gap: var(--spacing-12); } }
